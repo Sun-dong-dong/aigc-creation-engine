@@ -1,0 +1,98 @@
+{
+  "task_id": "待填",
+  "profile": "h3-base",
+  "mode": "T2VA",
+  "entry": "h3-native-prompt",
+  "sound_policy": "sound",
+  "prompt_file": "提示词.txt",
+  "draft_review": {
+    "disposition": "revised",
+    "path": "初稿.txt",
+    "sha256": "待填",
+    "completed": false,
+    "reviewer": "",
+    "reviewed_at": "",
+    "review_method": "",
+    "review_evidence": "",
+    "reviewed_shots": [],
+    "summary": "",
+    "issues": []
+  },
+  "plan_file": "生成分段方案.json",
+  "group_id": "段号A",
+  "source_files": [
+    {
+      "path": "分镜.md",
+      "sha256": "待填"
+    }
+  ],
+  "references": [],
+  "reference_requirements": {
+    "reviewed": false,
+    "basis": "",
+    "items": []
+  },
+  "duration_assessment": {
+    "source_seconds": 0,
+    "basis": "",
+    "status": "pending",
+    "measured_seconds": 0,
+    "method": "",
+    "evidence": ""
+  },
+  "shots": [
+    {
+      "id": "镜号",
+      "dialogue": []
+    }
+  ],
+  "parameters": {
+    "duration": 0,
+    "aspect_ratio": "待填",
+    "audio": true
+  },
+  "official_reads": [],
+  "runtime": {
+    "verified": false,
+    "checked_at": "",
+    "evidence": ""
+  },
+  "authorization": {
+    "generate": false,
+    "scope": ""
+  },
+  "review": {
+    "fingerprint": "",
+    "reviewer": "",
+    "reviewed_at": "",
+    "source_bindings": {},
+    "detail_checks": {},
+    "judgments": {},
+    "lighting": {},
+    "delivery": {
+      "status": "pending",
+      "sha256": "",
+      "evidence": ""
+    },
+    "shot_reviews": {}
+  },
+  "fixed_context": {
+    "path": "../../G2-导演与视听设计/项目固定描述.json",
+    "sha256": "待填",
+    "project_id": "",
+    "version": "",
+    "scene_ids": [],
+    "scene_omission_reason": "",
+    "reviewed": false,
+    "review_evidence": ""
+  },
+  "delivery_file": "生成提示词.md",
+  "dependency_files": [],
+  "continuity_context": {
+    "applicable": false,
+    "basis": "",
+    "dependency_path": "",
+    "frame_time_seconds": null
+  },
+  "post_handoff_file": ""
+}

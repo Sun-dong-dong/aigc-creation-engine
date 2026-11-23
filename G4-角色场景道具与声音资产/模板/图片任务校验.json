@@ -1,0 +1,32 @@
+{
+  "asset_id": "待填",
+  "kind": "character_views",
+  "aspect_ratio": "16:9",
+  "requested_aspect_ratio": "16:9",
+  "model": {
+    "name": "待填",
+    "version": "待填",
+    "version_status": "exposed",
+    "version_unavailable_reason": "",
+    "mode": "待填",
+    "entry": "待填",
+    "official_url": "",
+    "official_evidence": "",
+    "spec_source": {
+      "kind": "official_document",
+      "tool_name": "",
+      "path": "",
+      "sha256": "",
+      "evidence": ""
+    }
+  },
+  "prompt_file": "提示词.txt",
+  "references": [],
+  "override": {"rules": [], "user_instruction": ""},
+  "authorization": {"generate": false, "scope": ""},
+  "review": {
+    "fingerprint": "",
+    "format": {"passed": false, "evidence": ""},
+    "content": {"passed": false, "evidence": ""}
+  }
+}

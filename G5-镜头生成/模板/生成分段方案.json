@@ -1,0 +1,20 @@
+{
+  "scope_shots": ["镜号01"],
+  "source_sha256": ["分镜文件SHA256"],
+  "groups": [
+    {
+      "id": "段号A",
+      "shots": ["镜号01"],
+      "duration": 0,
+      "frame_rate": 0,
+      "shot_timing": {
+        "镜号01": {
+          "planned_cut_frame": 0,
+          "min_usable_frames": 0
+        }
+      },
+      "reason": "填写本段合并或单镜的具体理由"
+    }
+  ],
+  "boundaries": []
+}

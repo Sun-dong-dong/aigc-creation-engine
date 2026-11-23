@@ -1,0 +1,29 @@
+{
+  "tool": "antigravity.image-generator",
+  "provenance": "Antigravity built-in subagent `image-generator` invoked via `invoke_subagent(TypeName=\"image-generator\", Role=..., Prompt=...)`; generates or edits images from a brief and replies with saved file paths.",
+  "allowed_entries": [
+    "invoke_subagent:image-generator"
+  ],
+  "allowed_modes": [
+    "text_to_image",
+    "image_edit"
+  ],
+  "input": {
+    "TypeName": {
+      "type": "string",
+      "const": "image-generator",
+      "required": true
+    },
+    "Role": {
+      "type": "string",
+      "description": "Short 2-5 word role label for the image generation task.",
+      "required": true
+    },
+    "Prompt": {
+      "type": "string",
+      "description": "Complete generation or editing brief, including visual design, target aspect ratio request, reference file paths (when editing/referencing), and desired output path.",
+      "required": true
+    }
+  },
+  "notes": "Underlying image model version and explicit aspect-ratio parameter are not exposed by the subagent contract; record version_status as not_exposed and verify actual output dimensions with read_file after generation."
+}
