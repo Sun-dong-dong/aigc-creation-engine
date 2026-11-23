@@ -1,6 +1,6 @@
 ---
 name: aigc-creation-engine
-description: "短剧、漫剧与剧情短片的全流程主控创作引擎（G0立项至G7后期，亦支持任意单阶段任务）。Use when developing, revising, reviewing, or producing a short drama, motion comic, or narrative short, including ideation, scriptwriting, directing, storyboarding, visual/audio assets, external video prompt writing (H3 / Seedance 2.0 / Seedance 2.5), audio production, or post-production."
+description: "短剧、漫剧与剧情短片的全流程主控创作引擎（G0立项至G7后期，亦支持严格阶段门禁交付）。Use ONLY when the project explicitly requires G0-G7 end-to-end pipeline orchestration, strict machine validation gates, SHA256 audit ledgers, or production batch governance; for daily human-directed directing, shot breakdown, image/video prompt writing, or clip diagnostics, prefer lightweight aigc-director-desk (AIGC 导演工作台)."
 ---
 
 # AIGC 创作引擎
