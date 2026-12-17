@@ -24,7 +24,7 @@
     "official_verified": true,
     "verified_at": "2026-11-15",
     "template": "模型模板/H3-全参考.md",
-    "template_sha256": "988d9031fb79eec62c409580e802089924a9881f17f1fd2833f96780fc82d52c",
+    "template_sha256": "3479e9a0aa0f34617ae9ff90cd6edab6c59b8540ea3f2c10e1be37ce3fd2c972",
     "modes": [
       "Ref2VA"
     ],
@@ -60,7 +60,7 @@
     "official_verified": true,
     "verified_at": "2026-11-15",
     "template": "模型模板/即梦2.5.md",
-    "template_sha256": "9fd796ea71ed9ad5e38fb61c15c11b79ab3ffc220b266d4e5f7a4487a9f256c2",
+    "template_sha256": "53452773abfca7da2c1822227512ee28e9a3ed37349a325b089c693b6a9d9ce4",
     "modes": [
       "T2V",
       "R2V"
@@ -68,6 +68,8 @@
     "entries": [
       "jimeng-web"
     ],
+    "min_duration_seconds": 20,
+    "max_duration_seconds": 30,
     "official_urls": [
       "https://docs.volcengine.com/docs/ark/seedance-2-5-prompt-guide?lang=zh"
     ],

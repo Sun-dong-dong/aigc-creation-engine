@@ -781,9 +781,10 @@ def check_fixed_context(root, task, text, errors):
         require_text(scene.get('texts'), '场景 ' + scene_id)
 
 
-def check_shot_lighting(task, blocks, errors, delivery_rows=None):
-    """Verify located evidence, not physical lighting or completeness of character enumeration."""
+def check_shot_lighting(task, blocks, errors, delivery_rows=None, full_text=''):
+    """Verify located evidence, supporting segment-level unified lighting for Seedance."""
     rows = task.get('review', {}).get('lighting', {})
+    is_seedance = task.get('profile', '').startswith('seedance')
     for shot in task.get('shots', []):
         sid = shot['id']
         row = rows.get(sid) if isinstance(rows, dict) else None
@@ -791,23 +792,28 @@ def check_shot_lighting(task, blocks, errors, delivery_rows=None):
             errors.append(f'{sid}缺少逐镜光源、固定色温与人物受光核对')
             continue
         body = blocks.get(sid, '')
-        def located(value):
-            return literal_in_narrative(value, body, task.get('profile', '').startswith('seedance'))
-        for key in ('temperature_quote', 'source_quote'):
-            if not located(row.get(key)):
-                errors.append(f'{sid}/{key}缺少本镜非对白正文中的照明证据')
-        quote = row.get('temperature_quote', '')
-        if not isinstance(quote, str) or not re.search(r'(?<![\d.])[1-9]\d{2,4}(?:\.\d+)?\s*[Kk](?![A-Za-z0-9])', quote):
-            errors.append(f'{sid}色温须包含已确定的明确K值')
-        if delivery_rows is not None:
-            table_body = delivery_rows.get(sid, '')
-            temperature_pattern = r'(?<![\d.])([1-9]\d{2,4}(?:\.\d+)?)\s*[Kk](?![A-Za-z0-9])'
-            model_temperatures = {float(v) for v in re.findall(temperature_pattern, quote)} if isinstance(quote, str) else set()
-            table_temperatures = {float(v) for v in re.findall(temperature_pattern, table_body)}
-            if not table_temperatures:
-                errors.append(f'{sid}中文镜头表本镜末列缺少独立照明与固定色温，不得用公共段或其他镜头代替')
-            elif not model_temperatures <= table_temperatures:
-                errors.append(f'{sid}中文镜头表未完整承接本镜照明记录的固定色温')
+        segment_scope = is_seedance and row.get('scope') == 'segment'
+        def located(value, pool=body):
+            return literal_in_narrative(value, pool, is_seedance)
+        if segment_scope:
+            if not located(row.get('source_quote'), full_text):
+                errors.append(f'{sid}/source_quote缺少段级非对白正文中的统一照明基准证据')
+        else:
+            for key in ('temperature_quote', 'source_quote'):
+                if not located(row.get(key)):
+                    errors.append(f'{sid}/{key}缺少本镜非对白正文中的照明证据')
+            quote = row.get('temperature_quote', '')
+            if not isinstance(quote, str) or not re.search(r'(?<![\d.])[1-9]\d{2,4}(?:\.\d+)?\s*[Kk](?![A-Za-z0-9])', quote):
+                errors.append(f'{sid}色温须包含已确定的明确K值')
+            if delivery_rows is not None:
+                table_body = delivery_rows.get(sid, '')
+                temperature_pattern = r'(?<![\d.])([1-9]\d{2,4}(?:\.\d+)?)\s*[Kk](?![A-Za-z0-9])'
+                model_temperatures = {float(v) for v in re.findall(temperature_pattern, quote)} if isinstance(quote, str) else set()
+                table_temperatures = {float(v) for v in re.findall(temperature_pattern, table_body)}
+                if not table_temperatures:
+                    errors.append(f'{sid}中文镜头表本镜末列缺少独立照明与固定色温，不得用公共段或其他镜头代替')
+                elif not model_temperatures <= table_temperatures:
+                    errors.append(f'{sid}中文镜头表未完整承接本镜照明记录的固定色温')
         if not isinstance(row.get('basis'), str) or not row['basis'].strip():
             errors.append(f'{sid}缺少照明设定及可见人物覆盖的实际核对依据')
         present, characters = row.get('characters_present'), row.get('characters')
@@ -826,8 +832,67 @@ def check_shot_lighting(task, blocks, errors, delivery_rows=None):
                 errors.append(f'{sid}人物受光缺主体或重复')
             else:
                 seen.add(subject)
-            if not located(item.get('prompt_quote')):
+            check_pool = full_text if segment_scope else body
+            if not located(item.get('prompt_quote'), check_pool):
                 errors.append(f'{sid}缺少本镜人物具体受光的正文证据')
+
+
+COMPASS_RE = re.compile(
+    r'(?:南偏东|南偏西|北偏东|北偏西|东偏南|东偏北|西偏南|西偏北|'
+    r'餐桌[东南西北]侧|[东南西北]端头|向[东南西北]拍|面朝[东南西北]|朝[东南西北]坐)'
+)
+FACE_COLOR_RE = re.compile(
+    r'(?:面色一白|脸色一白|脸色煞白|面色煞白|面色惨白|脸色惨白|'
+    r'面色涨红|脸色涨红|脸涨红|眼眶红了|眼眶泛红|眼圈泛红|脸色铁青|面色铁青)'
+)
+CAMERA_CUT_RE = re.compile(r'(?:平移切到|推进切到|拉远切到|横摇切到|推镜切至|摇镜切到)')
+ANON_ROLE_RE = re.compile(r'(?:中年男子|中年女人|老妇人|年轻女子|年轻女孩)')
+
+
+def check_seedance_25_guardrails(task, blocks, full_text, refs, errors):
+    """Enforce battle-tested Seedance 2.5 anti-drift and short-drama pacing guardrails."""
+    if task.get('profile') != 'seedance-2.5':
+        return
+    def strip_speech(s):
+        return re.sub(r'\{[^{}]*\}', '', s or '')
+    cleaned_full = strip_speech(full_text)
+    if COMPASS_RE.search(cleaned_full):
+        errors.append('seedance-2.5 提示词禁止使用指南针方位词（如南偏东/北偏西/西端头），请改为画左/画中/画右/远侧/近侧')
+    if FACE_COLOR_RE.search(cleaned_full):
+        errors.append('seedance-2.5 提示词禁止使用面色/眼部颜色词（如脸色一白/脸涨红/眼眶红），请改为物理微动作表现')
+    if CAMERA_CUT_RE.search(cleaned_full):
+        errors.append('seedance-2.5 提示词禁止用运镜形式切镜头（如平移切到/推进切到），运镜须在单镜内起止、镜间硬切')
+    if task.get('mode') == 'R2V' and not task.get('allow_anonymous_standin'):
+        if ANON_ROLE_RE.search(cleaned_full):
+            errors.append('seedance-2.5 全能参考模式禁止用“中年男子/年轻女子”等泛称替代画内角色，须挂载对应@图片身份板')
+    if not task.get('allow_dual_scene_views'):
+        has_master_scene = False
+        has_reverse_scene = False
+        for ref in refs:
+            blob = f"{ref.get('path', '')} {ref.get('role', '')}".lower()
+            if any(k in blob for k in ('reverse', '反打', '180°反向', '180度反向')):
+                has_reverse_scene = True
+            elif any(k in blob for k in ('scene', '空景', '主场景', '母图', 'dining', 'room')):
+                has_master_scene = True
+        if has_master_scene and has_reverse_scene:
+            errors.append('同一生成段禁止同时挂载同一空间的正向与反打两张冲突空景图（易致背景漂移），请只挂1张生活化全景主母图')
+    char_labels = {
+        ref['label'] for ref in refs
+        if any(k in f"{ref.get('path', '')} {ref.get('role', '')}".lower()
+               for k in ('char-', 'character', '角色', '身份板', '定妆'))
+    }
+    for shot in task.get('shots', []):
+        sid = shot['id']
+        body = strip_speech(blocks.get(sid, ''))
+        on_screen = shot.get('on_screen_labels')
+        if isinstance(on_screen, list):
+            used = set(re.findall(r'@(?:图片|视频|音频)[1-9]\d*', body))
+            missing = set(on_screen) - used
+            if missing:
+                errors.append(f"{sid}画内声明出场角色未挂载参考标签：{', '.join(sorted(missing))}")
+            leaked = (used & char_labels) - set(on_screen)
+            if leaked:
+                errors.append(f"{sid}单镜正文混入非画内角色参考标签（易致多画人穿帮）：{', '.join(sorted(leaked))}")
 
 
 def validate(path):
@@ -852,6 +917,10 @@ def validate(path):
     duration = task['parameters']['duration']
     if not positive_finite_number(duration):
         raise ValueError('请求时长必须是有限正数')
+    min_dur = profile.get('min_duration_seconds')
+    max_dur = profile.get('max_duration_seconds')
+    if max_dur is not None and duration > max_dur:
+        errors.append(f"{task.get('profile')} 单段请求时长不得超过 {max_dur} 秒（当前 {duration} 秒）")
     if re.search(r'\{\{|\[待填\]|\[TODO\]|<待填>|```', text):
         errors.append('正文含模板占位符或外层代码围栏')
     delivery_rows = check_delivery_and_dependencies(path.parent, task, text, errors)
@@ -866,6 +935,12 @@ def validate(path):
     group_id = check_segmentation(plan, shots, sources, duration, errors)
     if not isinstance(task.get('group_id'), str) or task.get('group_id') != group_id:
         errors.append('本次任务缺少匹配的生成段编号')
+    if min_dur is not None and duration < min_dur:
+        matched_group = next((g for g in (plan.get('groups', []) if isinstance(plan, dict) else [])
+                              if isinstance(g, dict) and g.get('id') == group_id), {})
+        exc = matched_group.get('duration_exception_reason') or task.get('duration_exception_reason')
+        if not (isinstance(exc, str) and exc.strip()):
+            errors.append(f"{task.get('profile')} 单段请求时长不得低于 {min_dur} 秒（当前 {duration} 秒；尾段或纯动作短段须注明 duration_exception_reason）")
     source_text = '\n'.join(resolve(path.parent, x['path']).read_text(encoding='utf-8-sig') for x in sources)
     for item in sources + task.get('references', []):
         if item.get('sha256') != filehashes[item['path']]:
@@ -905,7 +980,8 @@ def validate(path):
         blocks, _ = seedance_format(text, task, errors)
     else:
         blocks = {}
-    check_shot_lighting(task, blocks, errors, delivery_rows)
+    check_shot_lighting(task, blocks, errors, delivery_rows, full_text=text)
+    check_seedance_25_guardrails(task, blocks, text, refs, errors)
     format_errors = list(errors)
     before_review_errors = len(errors)
     review = task.get('review', {})

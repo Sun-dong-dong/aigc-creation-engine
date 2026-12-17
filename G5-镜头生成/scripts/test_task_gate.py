@@ -671,6 +671,10 @@ class GateTests(unittest.TestCase):
         self.task['mode'] = 'T2V'
         self.task['entry'] = 'jimeng-web'
         self.task['official_reads'] = registry['seedance-2.5']['official_urls']
+        self.task['parameters']['duration'] = 24
+        plan = json.loads((self.root / 'plan.json').read_text(encoding='utf-8'))
+        plan['groups'][0]['duration'] = 24
+        self.write('plan.json', plan)
         self.task['fixed_context']['sha256'] = self.hash('fixed.json')
         self.task['review']['delivery']['sha256'] = self.hash('delivery.md')
         self.task['review']['lighting']['S01'] = {
@@ -731,6 +735,128 @@ class GateTests(unittest.TestCase):
         self.assertEqual(conflict.returncode, 2)
         self.assertFalse(output.exists())
         self.assertEqual(before, (self.root / 'task.json').read_bytes())
+
+    def test_seedance_25_duration_bounds(self):
+        registry = json.loads((g.BASE / '模型模板/分支配置.json').read_text(encoding='utf-8'))
+        fixed = json.loads((self.root / 'fixed.json').read_text(encoding='utf-8'))
+        fixed['styles']['seedance-2.5'] = '自然写实光影质感。'
+        fixed['scenes'][0]['texts']['seedance-2.5'] = '简洁房间内，右侧窗口透入柔光。'
+        self.write('fixed.json', fixed)
+        prompt = ('房间内的男子静坐。\n\n'
+                  '镜头1：近景，固定，男子端坐，右侧窗外5600K柔光从右侧照亮男子左脸。\n\n'
+                  '自然写实光影质感。简洁房间内，右侧窗口透入柔光。\n'
+                  '画面无任何文字，无背景音乐。')
+        delivery = ('| 镜头 | 时间（估算） | 景别与运镜 | 画面、表演和台词 |\n'
+                    '|---|---|---|---|\n'
+                    '| S01 | 0—15秒 | 近景，固定 | 男子端坐，右侧窗外5600K柔光照亮左脸，无台词。 |\n\n'
+                    '**参考资产：**无参考（纯文生测试）。\n\n'
+                    '```text\n' + prompt + '\n```\n')
+        self.write('prompt.txt', prompt)
+        self.write('delivery.md', delivery)
+        self.task['profile'] = 'seedance-2.5'
+        self.task['mode'] = 'T2V'
+        self.task['entry'] = 'jimeng-web'
+        self.task['official_reads'] = registry['seedance-2.5']['official_urls']
+        self.task['fixed_context']['sha256'] = self.hash('fixed.json')
+        self.task['review']['delivery']['sha256'] = self.hash('delivery.md')
+        for bad_dur in (15, 35):
+            self.task['parameters']['duration'] = bad_dur
+            plan = json.loads((self.root / 'plan.json').read_text(encoding='utf-8'))
+            plan['groups'][0]['duration'] = bad_dur
+            self.write('plan.json', plan)
+            self.save()
+            result = self.report()
+            self.assertFalse(result['formal_prompt_ready'])
+            self.assertTrue(any('单段请求时长' in e for e in result['errors']), result['errors'])
+
+        # Tail/pure-action short segment with explicit duration_exception_reason is permitted (<20s)
+        self.task['parameters']['duration'] = 12
+        plan = json.loads((self.root / 'plan.json').read_text(encoding='utf-8'))
+        plan['groups'][0]['duration'] = 12
+        plan['groups'][0]['duration_exception_reason'] = '全集收尾短段不足20秒，不硬水时长'
+        self.write('plan.json', plan)
+        self.save()
+        result = self.report()
+        self.assertFalse(any('单段请求时长' in e for e in result['errors']), result['errors'])
+
+    def test_seedance_25_anti_drift_guardrails_and_segment_lighting(self):
+        registry = json.loads((g.BASE / '模型模板/分支配置.json').read_text(encoding='utf-8'))
+        fixed = json.loads((self.root / 'fixed.json').read_text(encoding='utf-8'))
+        fixed['styles']['seedance-2.5'] = '现代都市写实短剧风格。'
+        fixed['scenes'][0]['texts']['seedance-2.5'] = '全屋保持统一柔和的夜间家庭暖白室内光，同场光线恒定统一。'
+        self.write('fixed.json', fixed)
+        self.task['profile'] = 'seedance-2.5'
+        self.task['mode'] = 'T2V'
+        self.task['entry'] = 'jimeng-web'
+        self.task['official_reads'] = registry['seedance-2.5']['official_urls']
+        self.task['parameters']['duration'] = 22
+        plan = json.loads((self.root / 'plan.json').read_text(encoding='utf-8'))
+        plan['groups'][0]['duration'] = 22
+        self.write('plan.json', plan)
+        self.task['fixed_context']['sha256'] = self.hash('fixed.json')
+
+        # 1) Segment-scope unified lighting passes without per-shot K spam
+        clean_prompt = ('家庭餐厅对话。\n\n'
+                        '镜头1：近景，固定，男子端坐画左，眼神沉稳望向画右画外。\n\n'
+                        '现代都市写实短剧风格。全屋保持统一柔和的夜间家庭暖白室内光，同场光线恒定统一。\n'
+                        '画面无任何文字，无背景音乐。')
+        delivery = ('| 镜头 | 时间（估算） | 景别与运镜 | 画面、表演和台词 |\n'
+                    '|---|---|---|---|\n'
+                    '| S01 | 0—22秒 | 近景，固定 | 男子端坐画左望向画右画外。 |\n\n'
+                    '**参考资产：**无参考。\n\n'
+                    '```text\n' + clean_prompt + '\n```\n')
+        self.write('prompt.txt', clean_prompt)
+        self.write('delivery.md', delivery)
+        self.task['review']['delivery']['sha256'] = self.hash('delivery.md')
+        self.task['review']['lighting']['S01'] = {
+            'scope': 'segment',
+            'source_quote': '全屋保持统一柔和的夜间家庭暖白室内光，同场光线恒定统一。',
+            'characters_present': True,
+            'characters': [{'subject': '男子', 'prompt_quote': '男子端坐画左'}],
+            'basis': 'segment unified lighting',
+        }
+        self.task['review']['coverage'] = {}
+        self.task['review']['detail_checks'] = {}
+        self.task['review']['shot_reviews'] = {'S01': {'status': 'pass', 'checked': list(g.ELEMENTS)}}
+        self.save()
+        res = self.report()
+        self.assertEqual(res['errors'], [], res)
+
+        # 2) Compass words, face-color words, and camera-cut transitions are blocked
+        bad_prompt = ('家庭餐厅对话。\n\n'
+                      '镜头1：近景，位于餐桌南偏东，男子脸色一白，镜头平移切到门口。\n\n'
+                      '现代都市写实短剧风格。全屋保持统一柔和的夜间家庭暖白室内光，同场光线恒定统一。\n'
+                      '画面无任何文字，无背景音乐。')
+        bad_delivery = delivery.replace(clean_prompt, bad_prompt)
+        self.write('prompt.txt', bad_prompt)
+        self.write('delivery.md', bad_delivery)
+        self.task['review']['delivery']['sha256'] = self.hash('delivery.md')
+        self.task['review']['lighting']['S01']['characters'][0]['prompt_quote'] = '男子脸色一白'
+        self.save()
+        bad_res = self.report()
+        self.assertTrue(any('指南针方位词' in e for e in bad_res['errors']), bad_res['errors'])
+        self.assertTrue(any('颜色词' in e for e in bad_res['errors']), bad_res['errors'])
+        self.assertTrue(any('运镜形式切镜头' in e for e in bad_res['errors']), bad_res['errors'])
+
+        # 3) Dual conflicting master+reverse scene views, anonymous stand-in, and on_screen_labels leaks
+        refs = [
+            {'path': 'SCENE-DINING-MASTER.jpg', 'role': '主场景空景', 'label': '@图片1'},
+            {'path': 'SCENE-DINING-REVERSE.jpg', 'role': '180°反向反打空景', 'label': '@图片2'},
+            {'path': 'CHAR-DAD.jpg', 'role': '角色身份板', 'label': '@图片3'},
+            {'path': 'CHAR-GIRL.jpg', 'role': '角色身份板', 'label': '@图片4'},
+        ]
+        guard_errors = []
+        r2v_task = {
+            'profile': 'seedance-2.5',
+            'mode': 'R2V',
+            'shots': [{'id': 'S01', 'on_screen_labels': ['@图片3']}],
+        }
+        r2v_blocks = {'S01': '近景，@图片4少女看着对面的中年男子吃饭。'}
+        g.check_seedance_25_guardrails(r2v_task, r2v_blocks, r2v_blocks['S01'], refs, guard_errors)
+        self.assertTrue(any('冲突空景图' in e for e in guard_errors), guard_errors)
+        self.assertTrue(any('泛称替代画内角色' in e for e in guard_errors), guard_errors)
+        self.assertTrue(any('未挂载参考标签：@图片3' in e for e in guard_errors), guard_errors)
+        self.assertTrue(any('混入非画内角色参考标签' in e and '@图片4' in e for e in guard_errors), guard_errors)
 
 
 if __name__ == '__main__':
